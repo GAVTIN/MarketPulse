@@ -3,10 +3,12 @@ services:
     runtime: node
     name: marketpulse-trading-platform
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start -w @marketpulse/api
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
       - key: NODE_VERSION
         value: 20

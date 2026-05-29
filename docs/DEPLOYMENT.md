@@ -24,7 +24,7 @@ The exact URL may vary if Render asks you to choose a different service name.
 Render will run:
 
 ```txt
-npm install && npm run build
+npm ci --include=dev && npm run build
 ```
 
 Then start the app with:
