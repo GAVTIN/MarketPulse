@@ -6,9 +6,10 @@ export type StoredUser = AuthUser & {
 };
 
 export type SessionRecord = {
-  token: string;
+  tokenHash: string;
   userId: string;
   createdAt: string;
+  expiresAt: string;
 };
 
 export const users: StoredUser[] = [];

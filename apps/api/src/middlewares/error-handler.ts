@@ -12,6 +12,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
   }
 
+  if (err instanceof SyntaxError && "status" in err && err.status === 400) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_JSON",
+        message: "Request body must be valid JSON"
+      },
+      requestId: res.locals.requestId
+    });
+  }
+
   console.error(err);
 
   res.status(500).json({

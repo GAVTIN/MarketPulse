@@ -712,7 +712,7 @@ function InstrumentTable({
     return (
       <PanelState
         title="Market data unavailable"
-        detail="Check that the API is running on http://localhost:4000."
+        detail="Check that the API service is running and reachable."
       />
     );
   }

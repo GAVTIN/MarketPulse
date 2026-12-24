@@ -5,8 +5,10 @@ MarketPulse currently implements authentication and authorization with an in-mem
 ## Implemented Concepts
 
 - Passwords are hashed with Node.js `scrypt`.
-- Login returns a server-issued bearer session token.
-- Logout revokes the server-side session.
+- Registration validates input and caps password length before hashing.
+- Login returns a cryptographically random bearer token; only its SHA-256 hash is retained by the API.
+- Sessions expire after seven days and logout revokes the server-side session.
+- Login and registration requests are rate-limited per client IP.
 - Protected routes require `Authorization: Bearer <token>`.
 - Role-based authorization protects admin APIs.
 - Normal users can access only their own portfolio.
@@ -34,6 +36,6 @@ GET  /api/v1/admin/users
 GET  /api/v1/admin/users/:userId
 ```
 
-## Production Upgrade Path
+## Deployment Caveats
 
-The in-memory store will later be replaced with persistent storage. The route, middleware, and service boundaries are intentionally separated so the security concepts remain stable while persistence evolves.
+Users, sessions, and rate-limit counters are currently kept in process memory. They reset on restart and do not coordinate across multiple API instances. Persistent database storage and a shared rate-limit store are required before scaling beyond one instance.

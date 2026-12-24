@@ -1,10 +1,13 @@
 import { Router } from "express";
+import { createAuthRateLimiter } from "../middlewares/auth-rate-limit.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { loginUser, logout, registerUser } from "../services/auth.service.js";
 
 export const authRouter = Router();
+const loginRateLimit = createAuthRateLimiter(10, 15 * 60 * 1000);
+const registrationRateLimit = createAuthRateLimiter(5, 60 * 60 * 1000);
 
-authRouter.post("/register", (req, res, next) => {
+authRouter.post("/register", registrationRateLimit, (req, res, next) => {
   try {
     const session = registerUser(req.body);
 
@@ -17,7 +20,7 @@ authRouter.post("/register", (req, res, next) => {
   }
 });
 
-authRouter.post("/login", (req, res, next) => {
+authRouter.post("/login", loginRateLimit, (req, res, next) => {
   try {
     const session = loginUser(req.body);
 
