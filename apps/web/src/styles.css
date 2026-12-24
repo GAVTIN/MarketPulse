@@ -138,7 +138,8 @@ h2 {
 }
 
 .user-button,
-.primary-button {
+.primary-button,
+.trade-button {
   min-height: 42px;
   border: 0;
   border-radius: 8px;
@@ -160,6 +161,30 @@ h2 {
   background: #137a4b;
   color: #ffffff;
   padding: 0 16px;
+}
+
+.trade-button {
+  border: 1px solid #b9d1c1;
+  background: #f2f8f4;
+  color: #137a4b;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0 12px;
+}
+
+.trade-button:disabled {
+  cursor: not-allowed;
+  color: #68786e;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: #137a4b;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
 }
 
 .primary-button:disabled {
@@ -332,7 +357,7 @@ h2 {
 
 .portfolio-editor {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr auto;
+  grid-template-columns: 1.5fr 1fr auto;
   gap: 14px;
   align-items: end;
   margin: 20px;
@@ -379,6 +404,49 @@ h2 {
   border-bottom: 1px solid #dce4dd;
 }
 
+.order-panel {
+  margin-top: 20px;
+}
+
+.order-form {
+  display: grid;
+  grid-template-columns: 180px 180px minmax(180px, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+  padding: 20px;
+}
+
+.order-form label {
+  display: grid;
+  gap: 6px;
+  color: #415048;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.order-form input,
+.order-form select {
+  min-height: 42px;
+  border: 1px solid #dce4dd;
+  border-radius: 8px;
+  padding: 0 12px;
+}
+
+.order-estimate {
+  color: #415048;
+  font-size: 14px;
+}
+
+.order-form .form-error,
+.order-form .form-note {
+  grid-column: 1 / -1;
+}
+
+.market-sign-in {
+  padding: 16px 0;
+  text-align: center;
+}
+
 .panel-header p {
   margin-top: 4px;
 }
@@ -389,7 +457,7 @@ h2 {
 
 .table-row {
   display: grid;
-  grid-template-columns: 120px minmax(220px, 1fr) 120px 160px 100px;
+  grid-template-columns: 100px minmax(180px, 1fr) 100px 150px 100px 110px;
   gap: 16px;
   align-items: center;
   min-height: 56px;
@@ -399,6 +467,10 @@ h2 {
 
 .holdings-row {
   grid-template-columns: 120px minmax(120px, 1fr) 160px 160px 160px;
+}
+
+.order-history-row {
+  grid-template-columns: minmax(150px, 1.2fr) minmax(100px, 1fr) 90px 100px 140px 140px;
 }
 
 .table-row:last-child {
@@ -461,7 +533,8 @@ h2 {
 
   .auth-layout,
   .admin-grid,
-  .portfolio-editor {
+  .portfolio-editor,
+  .order-form {
     grid-template-columns: 1fr;
   }
 
@@ -470,6 +543,6 @@ h2 {
   }
 
   .table-row {
-    min-width: 760px;
+    min-width: 900px;
   }
 }

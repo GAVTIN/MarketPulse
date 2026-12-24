@@ -43,3 +43,9 @@ Trading platforms are data-intensive products that combine secure user flows, re
 - Transactions
 - Realtime notifications
 - Admin operations
+
+## Current Demo Constraints
+
+- Trades are simulated and fill immediately at the instrument snapshot price; this app does not connect to a broker or execute real financial transactions.
+- The paper-trading balance is INR, so USD-denominated instruments are view-only.
+- Accounts, portfolios, sessions, and trade history are held in process memory and reset when the service restarts or redeploys.

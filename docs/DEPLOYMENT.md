@@ -38,7 +38,7 @@ npm run start -w @marketpulse/api
 
 ## Free-Tier Notes
 
-Render free web services spin down after inactivity and spin back up when a new request arrives. First load after idle can be slow. The current app also uses an in-memory development store, so users and sessions reset whenever the service restarts or redeploys. User registration and sessions are therefore not durable across restarts; persistent database storage is a required next step for production use.
+Render free web services spin down after inactivity and spin back up when a new request arrives. First load after idle can be slow. The current app also uses an in-memory demo store, so users, sessions, portfolios, and simulated orders reset whenever the service restarts or redeploys. Persistent database storage is a required next step for durable production use.
 
 ## Demo Accounts
 

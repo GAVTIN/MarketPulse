@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity,
   Bell,
@@ -9,15 +9,25 @@ import {
   Users,
   WalletCards
 } from "lucide-react";
-import type { AuthSession, AuthUser, Instrument, Portfolio, UserDetail, UserSummary } from "@marketpulse/shared";
+import type {
+  AuthSession,
+  AuthUser,
+  Instrument,
+  Portfolio,
+  SimulatedOrder,
+  UserDetail,
+  UserSummary
+} from "@marketpulse/shared";
 import {
   fetchAdminUserDetail,
   fetchAdminUsers,
   fetchInstruments,
   fetchMe,
   fetchMyPortfolio,
+  fetchMyOrders,
   login,
   logout,
+  placeSimulatedOrder,
   register,
   updateMyPortfolio
 } from "./api/marketpulse-api";
@@ -232,7 +242,12 @@ export function App() {
         ) : null}
 
         {activeView === "market" ? (
-          <MarketView instruments={filteredInstruments} status={marketStatus} />
+          <MarketView
+            instruments={filteredInstruments}
+            status={marketStatus}
+            token={session?.token ?? null}
+            onSignIn={() => setActiveView("portfolio")}
+          />
         ) : null}
 
         {session && activeView === "portfolio" ? <PortfolioView token={session.token} /> : null}
@@ -384,7 +399,6 @@ function PortfolioView({ token }: { token: string }) {
     try {
       const updated = await updateMyPortfolio(token, {
         name: portfolio.name,
-        cashBalance: portfolio.cashBalance,
         riskProfile: portfolio.riskProfile
       });
       setPortfolio(updated);
@@ -398,6 +412,7 @@ function PortfolioView({ token }: { token: string }) {
     <>
       <section className="metrics-grid" aria-label="Portfolio summary">
         <Metric label="Current Value" value={formatCurrency(portfolio.cashBalance + currentHoldingsValue)} delta="Protected" />
+        <Metric label="Available Cash" value={formatCurrency(portfolio.cashBalance)} delta="Paper-trading funds" />
         <Metric label="Invested Value" value={formatCurrency(investedValue)} delta={`${portfolio.holdings.length} positions`} />
         <Metric label="Unrealized P&L" value={formatCurrency(pnl)} delta={pnl >= 0 ? "Positive" : "Negative"} />
       </section>
@@ -416,14 +431,6 @@ function PortfolioView({ token }: { token: string }) {
             <input
               value={portfolio.name}
               onChange={(event) => setPortfolio({ ...portfolio, name: event.target.value })}
-            />
-          </label>
-          <label>
-            Cash Balance
-            <input
-              type="number"
-              value={portfolio.cashBalance}
-              onChange={(event) => setPortfolio({ ...portfolio, cashBalance: Number(event.target.value) })}
             />
           </label>
           <label>
@@ -627,26 +634,269 @@ function NavButton({
   );
 }
 
-function MarketView({ instruments, status }: { instruments: Instrument[]; status: DataStatus }) {
+function MarketView({
+  instruments,
+  status,
+  token,
+  onSignIn
+}: {
+  instruments: Instrument[];
+  status: DataStatus;
+  token: string | null;
+  onSignIn: () => void;
+}) {
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
+  const [orders, setOrders] = useState<SimulatedOrder[]>([]);
+  const [summaryError, setSummaryError] = useState("");
+  const [selectedInstrumentId, setSelectedInstrumentId] = useState("");
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [quantity, setQuantity] = useState("1");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
+  const [orderMessageIsError, setOrderMessageIsError] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => globalThis.crypto.randomUUID());
+
+  useEffect(() => {
+    if (!token) {
+      setPortfolio(null);
+      setOrders([]);
+      setSummaryError("");
+      return;
+    }
+
+    let shouldIgnore = false;
+
+    void Promise.all([fetchMyPortfolio(token), fetchMyOrders(token)])
+      .then(([nextPortfolio, nextOrders]) => {
+        if (!shouldIgnore) {
+          setPortfolio(nextPortfolio);
+          setOrders(nextOrders);
+          setSummaryError("");
+        }
+      })
+      .catch((error: unknown) => {
+        if (!shouldIgnore) {
+          setSummaryError(error instanceof Error ? error.message : "Could not load account data");
+        }
+      });
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [token]);
+
+  const selectedInstrument = instruments.find((instrument) => instrument.id === selectedInstrumentId);
+  const heldQuantity = portfolio?.holdings.find(
+    (holding) => holding.instrumentId === selectedInstrumentId
+  )?.quantity ?? 0;
+  const orderQuantity = Number(quantity);
+
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!token || !selectedInstrument || !Number.isSafeInteger(orderQuantity) || orderQuantity < 1) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setOrderMessage("");
+
+    try {
+      const order = await placeSimulatedOrder(
+        token,
+        { instrumentId: selectedInstrument.id, side, quantity: orderQuantity },
+        idempotencyKey
+      );
+      setOrderMessage(
+        `${order.side === "buy" ? "Bought" : "Sold"} ${order.quantity} ${order.symbol} at ${formatPreciseCurrency(order.price)}.`
+      );
+      setOrderMessageIsError(false);
+      setIdempotencyKey(globalThis.crypto.randomUUID());
+      setQuantity("1");
+
+      try {
+        const [nextPortfolio, nextOrders] = await Promise.all([
+          fetchMyPortfolio(token),
+          fetchMyOrders(token)
+        ]);
+        setPortfolio(nextPortfolio);
+        setOrders(nextOrders);
+        setSummaryError("");
+      } catch {
+        setSummaryError("The order completed, but account data could not refresh. Reload to see the latest balance.");
+      }
+    } catch (error) {
+      setOrderMessage(error instanceof Error ? error.message : "Order could not be completed");
+      setOrderMessageIsError(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <>
-      <section className="metrics-grid" aria-label="Portfolio summary">
-        <Metric label="Portfolio Value" value="INR 12,48,220" delta="+2.4%" />
-        <Metric label="Available Cash" value="INR 2,10,000" delta="Ready" />
-        <Metric label="Open Orders" value="8" delta="3 pending" />
+      <section className="metrics-grid" aria-label="Market and portfolio summary">
+        <Metric
+          label="Portfolio Value"
+          value={portfolio ? formatCurrency(calculatePortfolioValue(portfolio)) : "Sign in to view"}
+          delta={portfolio ? "Cash + marked holdings" : "Personal account data"}
+        />
+        <Metric
+          label="Available Cash"
+          value={portfolio ? formatCurrency(portfolio.cashBalance) : "Sign in to view"}
+          delta={portfolio ? "INR paper-trading balance" : "Paper trading"}
+        />
+        <Metric
+          label="Recent Trades"
+          value={token ? String(orders.length) : "Sign in to view"}
+          delta="Most recent fills"
+        />
       </section>
 
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2>Live Instruments</h2>
-            <p>Loaded from the MarketPulse API. Realtime WebSocket updates will come next.</p>
+            <h2>Market Instruments</h2>
+            <p>Prices are simulated snapshots. Orders execute immediately at the displayed INR price.</p>
           </div>
         </div>
 
-        <InstrumentTable instruments={instruments} status={status} />
+        <InstrumentTable
+          instruments={instruments}
+          status={status}
+          token={token}
+          onSignIn={onSignIn}
+          onTrade={(instrument) => {
+            setSelectedInstrumentId(instrument.id);
+            setOrderMessage("");
+            setIdempotencyKey(globalThis.crypto.randomUUID());
+          }}
+        />
       </section>
+
+      {selectedInstrument && token ? (
+        <section className="panel order-panel">
+          <div className="panel-header">
+            <div>
+              <h2>Simulated {selectedInstrument.symbol} Order</h2>
+              <p>Reference price: {formatPrice(selectedInstrument)}. No real trades or payments are made.</p>
+            </div>
+          </div>
+          <form className="order-form" onSubmit={(event) => void submitOrder(event)}>
+            <label>
+              Side
+              <select
+                value={side}
+                onChange={(event) => {
+                  const nextSide = event.target.value;
+
+                  if (nextSide === "buy" || nextSide === "sell") {
+                    setSide(nextSide);
+                    setIdempotencyKey(globalThis.crypto.randomUUID());
+                  }
+                }}
+              >
+                <option value="buy">Buy</option>
+                <option value="sell">Sell</option>
+              </select>
+            </label>
+            <label>
+              Quantity
+              <input
+                type="number"
+                min="1"
+                max="10000"
+                step="1"
+                value={quantity}
+                onChange={(event) => {
+                  setQuantity(event.target.value);
+                  setIdempotencyKey(globalThis.crypto.randomUUID());
+                }}
+                required
+              />
+            </label>
+            <p className="order-estimate">
+              Estimated total: {Number.isSafeInteger(orderQuantity) && orderQuantity > 0
+                ? formatPreciseCurrency(selectedInstrument.lastPrice * orderQuantity)
+                : "—"}
+              {side === "sell" ? ` · You hold ${heldQuantity}` : ""}
+            </p>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={
+                isSubmitting ||
+                !Number.isSafeInteger(orderQuantity) ||
+                orderQuantity < 1 ||
+                (side === "sell" && orderQuantity > heldQuantity)
+              }
+            >
+              {isSubmitting ? "Submitting…" : `Place ${side} order`}
+            </button>
+            {orderMessage ? (
+              <p className={orderMessageIsError ? "form-error" : "form-note"} role="status">
+                {orderMessage}
+              </p>
+            ) : null}
+            {summaryError ? <p className="form-error" role="status">{summaryError}</p> : null}
+          </form>
+        </section>
+      ) : null}
+
+      {token ? (
+        <section className="panel order-panel">
+          <div className="panel-header">
+            <div>
+              <h2>Recent Simulated Trades</h2>
+              <p>Latest executed orders for your account.</p>
+            </div>
+          </div>
+          {orders.length === 0 ? (
+            <PanelState title="No trades yet" detail="Choose an INR instrument above to place a simulated trade." />
+          ) : (
+            <OrderHistoryTable orders={orders} />
+          )}
+        </section>
+      ) : (
+        <p className="market-sign-in">
+          <button type="button" className="text-button" onClick={onSignIn}>Sign in to trade and view your account</button>
+        </p>
+      )}
     </>
+  );
+}
+
+function calculatePortfolioValue(portfolio: Portfolio) {
+  return portfolio.holdings.reduce(
+    (total, holding) => total + holding.quantity * holding.lastPrice,
+    portfolio.cashBalance
+  );
+}
+
+function OrderHistoryTable({ orders }: { orders: SimulatedOrder[] }) {
+  return (
+    <div className="instrument-table">
+      <div className="table-row order-history-row table-head">
+        <span>Time</span>
+        <span>Instrument</span>
+        <span>Side</span>
+        <span>Quantity</span>
+        <span>Execution</span>
+        <span>Realized P&amp;L</span>
+      </div>
+      {orders.map((order) => (
+        <div className="table-row order-history-row" key={order.id}>
+          <span>{new Date(order.createdAt).toLocaleString()}</span>
+          <strong>{order.symbol}</strong>
+          <span className={order.side === "buy" ? "positive" : "negative"}>
+            {order.side.toUpperCase()}
+          </span>
+          <span>{order.quantity}</span>
+          <span>{formatPreciseCurrency(order.total)}</span>
+          <span>{order.realizedPnl === null ? "—" : formatPreciseCurrency(order.realizedPnl)}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -672,7 +922,7 @@ function SummaryItem({ label, value, detail }: { label: string; value: string; d
 
 function HoldingsTable({ portfolio }: { portfolio: Portfolio }) {
   if (portfolio.holdings.length === 0) {
-    return <PanelState title="No holdings yet" detail="Order placement will add positions in a later module." />;
+    return <PanelState title="No holdings yet" detail="Place a simulated buy from the market to add a position." />;
   }
 
   return (
@@ -699,10 +949,16 @@ function HoldingsTable({ portfolio }: { portfolio: Portfolio }) {
 
 function InstrumentTable({
   instruments,
-  status
+  status,
+  token,
+  onSignIn,
+  onTrade
 }: {
   instruments: Instrument[];
   status: DataStatus;
+  token: string | null;
+  onSignIn: () => void;
+  onTrade: (instrument: Instrument) => void;
 }) {
   if (status === "loading") {
     return <PanelState title="Loading market data" detail="Fetching instruments from the API." />;
@@ -729,6 +985,7 @@ function InstrumentTable({
         <span>Type</span>
         <span>Last Price</span>
         <span>Change</span>
+        <span>Action</span>
       </div>
 
       {instruments.map((instrument) => (
@@ -741,6 +998,19 @@ function InstrumentTable({
             {instrument.changePercent >= 0 ? "+" : ""}
             {instrument.changePercent.toFixed(2)}%
           </span>
+          {instrument.currency !== "INR" ? (
+            <button className="trade-button" type="button" disabled title="USD trading is not available in the INR portfolio">
+              USD unavailable
+            </button>
+          ) : token ? (
+            <button className="trade-button" type="button" onClick={() => onTrade(instrument)}>
+              Trade
+            </button>
+          ) : (
+            <button className="trade-button" type="button" onClick={onSignIn}>
+              Sign in
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -777,6 +1047,15 @@ function formatCurrency(value: number) {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0
+  }).format(value);
+}
+
+function formatPreciseCurrency(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 

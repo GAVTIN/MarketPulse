@@ -31,6 +31,8 @@ GET  /api/v1/auth/me
 
 GET  /api/v1/portfolio/me
 PUT  /api/v1/portfolio/me
+GET  /api/v1/portfolio/orders
+POST /api/v1/portfolio/orders
 
 GET  /api/v1/admin/users
 GET  /api/v1/admin/users/:userId
@@ -38,4 +40,4 @@ GET  /api/v1/admin/users/:userId
 
 ## Deployment Caveats
 
-Users, sessions, and rate-limit counters are currently kept in process memory. They reset on restart and do not coordinate across multiple API instances. Persistent database storage and a shared rate-limit store are required before scaling beyond one instance.
+Users, portfolios, orders, sessions, and rate-limit counters are currently kept in process memory. They reset on restart and do not coordinate across multiple API instances. Persistent database storage and a shared rate-limit store are required before scaling beyond one instance.

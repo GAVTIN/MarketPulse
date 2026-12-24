@@ -4,6 +4,7 @@ import type {
   AuthUser,
   Instrument,
   Portfolio,
+  SimulatedOrder,
   UserDetail,
   UserSummary
 } from "@marketpulse/shared";
@@ -52,12 +53,29 @@ export async function fetchMyPortfolio(token: string) {
 
 export async function updateMyPortfolio(
   token: string,
-  input: Pick<Portfolio, "name" | "cashBalance" | "riskProfile">
+  input: Pick<Portfolio, "name" | "riskProfile">
 ) {
   return request<Portfolio>("/api/v1/portfolio/me", {
     method: "PUT",
     token,
     body: input
+  });
+}
+
+export async function fetchMyOrders(token: string) {
+  return request<SimulatedOrder[]>("/api/v1/portfolio/orders", { token });
+}
+
+export async function placeSimulatedOrder(
+  token: string,
+  input: { instrumentId: string; side: "buy" | "sell"; quantity: number },
+  idempotencyKey: string
+) {
+  return request<SimulatedOrder>("/api/v1/portfolio/orders", {
+    method: "POST",
+    token,
+    body: input,
+    headers: { "idempotency-key": idempotencyKey }
   });
 }
 
@@ -75,6 +93,7 @@ async function request<T>(
     method?: "GET" | "POST" | "PUT";
     token?: string;
     body?: unknown;
+    headers?: Record<string, string>;
   } = {}
 ) {
   const headers = new Headers();
@@ -82,6 +101,10 @@ async function request<T>(
 
   if (options.token) {
     headers.set("authorization", `Bearer ${options.token}`);
+  }
+
+  for (const [name, value] of Object.entries(options.headers ?? {})) {
+    headers.set(name, value);
   }
 
   const response = await fetch(`${apiBaseUrl}${path}`, {

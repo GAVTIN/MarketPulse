@@ -14,30 +14,34 @@ export function getPortfolioForUser(userId: string) {
 
 export function updatePortfolioForUser(
   userId: string,
-  input: Partial<Pick<Portfolio, "name" | "cashBalance" | "riskProfile">>
+  input: unknown
 ) {
   const portfolio = getPortfolioForUser(userId);
 
+  if (!isRecord(input)) {
+    throw new HttpError(400, "INVALID_PORTFOLIO_UPDATE", "Portfolio update details are invalid");
+  }
+
+  if ("cashBalance" in input) {
+    throw new HttpError(400, "CASH_BALANCE_READ_ONLY", "Cash balance can only change through simulated trades");
+  }
+
   if (input.name !== undefined) {
+    if (typeof input.name !== "string") {
+      throw new HttpError(400, "INVALID_PORTFOLIO_NAME", "Portfolio name must be text");
+    }
+
     const name = input.name.trim();
 
-    if (!name) {
-      throw new HttpError(400, "INVALID_PORTFOLIO_NAME", "Portfolio name cannot be empty");
+    if (!name || name.length > 80) {
+      throw new HttpError(400, "INVALID_PORTFOLIO_NAME", "Portfolio name must contain 1 to 80 characters");
     }
 
     portfolio.name = name;
   }
 
-  if (input.cashBalance !== undefined) {
-    if (!Number.isFinite(input.cashBalance) || input.cashBalance < 0) {
-      throw new HttpError(400, "INVALID_CASH_BALANCE", "Cash balance must be a positive number");
-    }
-
-    portfolio.cashBalance = input.cashBalance;
-  }
-
   if (input.riskProfile !== undefined) {
-    if (!["conservative", "balanced", "aggressive"].includes(input.riskProfile)) {
+    if (!isRiskProfile(input.riskProfile)) {
       throw new HttpError(400, "INVALID_RISK_PROFILE", "Risk profile is invalid");
     }
 
@@ -45,6 +49,14 @@ export function updatePortfolioForUser(
   }
 
   return portfolio;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isRiskProfile(value: unknown): value is Portfolio["riskProfile"] {
+  return value === "conservative" || value === "balanced" || value === "aggressive";
 }
 
 export function calculatePortfolioValue(portfolio: Portfolio) {

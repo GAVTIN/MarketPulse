@@ -1,5 +1,5 @@
 import { randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import type { AuthUser, Holding, Portfolio, UserRole } from "@marketpulse/shared";
+import type { AuthUser, Holding, Portfolio, SimulatedOrder, UserRole } from "@marketpulse/shared";
 
 export type StoredUser = AuthUser & {
   passwordHash: string;
@@ -12,9 +12,16 @@ export type SessionRecord = {
   expiresAt: string;
 };
 
+export type StoredOrder = SimulatedOrder & {
+  userId: string;
+  idempotencyKey: string;
+  requestFingerprint: string;
+};
+
 export const users: StoredUser[] = [];
 export const portfolios: Portfolio[] = [];
 export const sessions: SessionRecord[] = [];
+export const orders: StoredOrder[] = [];
 
 const seedHoldings: Holding[] = [
   {
@@ -82,7 +89,7 @@ function seedUser(input: {
     name: input.portfolioName,
     cashBalance: input.cashBalance,
     riskProfile: input.riskProfile,
-    holdings: input.holdings
+    holdings: input.holdings.map((holding) => ({ ...holding }))
   });
 }
 

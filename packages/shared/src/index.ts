@@ -46,6 +46,20 @@ export type Portfolio = {
   holdings: Holding[];
 };
 
+export type SimulatedOrder = {
+  id: string;
+  instrumentId: string;
+  symbol: string;
+  side: "buy" | "sell";
+  quantity: number;
+  price: number;
+  total: number;
+  currency: "INR";
+  status: "filled";
+  realizedPnl: number | null;
+  createdAt: string;
+};
+
 export type UserSummary = AuthUser & {
   portfolioValue: number;
   cashBalance: number;
